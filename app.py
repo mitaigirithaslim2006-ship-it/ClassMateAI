@@ -6,6 +6,7 @@ app = Flask(__name__)
 def init_db():
     conn = sqlite3.connect("database.db")
     cursor = conn.cursor()
+
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS responses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -14,14 +15,16 @@ def init_db():
         )
     """)
 
-    cursor.execute("SELECT COUNT(*) FROM responses")
-    if cursor.fetchone()[0] == 0:
-        data = [
-            ("exam", "The next internal exam starts on March 15th."),
-            ("hod", "The HOD of CSE is Dr. Ramesh Kumar."),
-            ("subjects", "Data Structures, DBMS, OS, and Computer Networks.")
-        ]
-        cursor.executemany("INSERT INTO responses (question, answer) VALUES (?, ?)", data)
+    # Clear old data every time app starts
+    cursor.execute("DELETE FROM responses")
+
+    data = [
+        ("exam", "The internal exam is on 16th March."),
+        ("hod", "The HOD of CSE is Yakhoob Ali Sir."),
+        ("subjects", "The subjects are NLP, CC, ML, CNS, STM and RES.")
+    ]
+
+    cursor.executemany("INSERT INTO responses (question, answer) VALUES (?, ?)", data)
 
     conn.commit()
     conn.close()
@@ -38,7 +41,13 @@ def chatbot():
 
     conn = sqlite3.connect("database.db")
     cursor = conn.cursor()
-    cursor.execute("SELECT answer FROM responses WHERE question LIKE ?", ('%' + user_msg + '%',))
+
+    # Smarter matching (works for full sentences too)
+    cursor.execute(
+        "SELECT answer FROM responses WHERE ? LIKE '%' || question || '%'",
+        (user_msg,)
+    )
+
     result = cursor.fetchone()
     conn.close()
 
@@ -49,3 +58,4 @@ def chatbot():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
+
