@@ -1,3 +1,5 @@
+
+
 from flask import Flask, render_template, request, jsonify
 import sqlite3
 
@@ -10,6 +12,7 @@ def init_db():
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS responses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class TEXT,
             question TEXT,
             answer TEXT
         )
@@ -19,12 +22,21 @@ def init_db():
     cursor.execute("DELETE FROM responses")
 
     data = [
-        ("exam", "The internal exam is on 16th March."),
-        ("hod", "The HOD of CSE is Yakhoob Ali Sir."),
-        ("subjects", "The subjects are NLP, CC, ML, CNS, STM and RES.")
+        # CSE Data
+        ("cse", "exam", "CSE internal exam is on 16th March."),
+        ("cse", "hod", "CSE HOD is Yakhoob Ali Sir."),
+        ("cse", "subjects", "CSE subjects are NLP, CC, ML, CNS, STM and RES."),
+
+        # CSE AI & ML Data
+        ("cse-ai&ml", "exam", "CSE AI&ML internal exam is on 18th March."),
+        ("cse-ai&ml", "hod", "CSE AI&ML HOD is Yakhoob Ali Sir."),
+        ("cse-ai&ml", "subjects", "CSE AI&ML subjects are RS, RES, CC for AI, FS AI DEVELOPMENT, BD and SNA.")
     ]
 
-    cursor.executemany("INSERT INTO responses (question, answer) VALUES (?, ?)", data)
+    cursor.executemany(
+        "INSERT INTO responses (class, question, answer) VALUES (?, ?, ?)",
+        data
+    )
 
     conn.commit()
     conn.close()
@@ -42,20 +54,29 @@ def chatbot():
     conn = sqlite3.connect("database.db")
     cursor = conn.cursor()
 
-    # Smarter matching (works for full sentences too)
-    cursor.execute(
-        "SELECT answer FROM responses WHERE ? LIKE '%' || question || '%'",
-        (user_msg,)
-    )
+    words = user_msg.split()
 
-    result = cursor.fetchone()
+    if len(words) >= 2:
+        class_name = words[0]  # first word must be class
+        question_part = user_msg
+
+        cursor.execute(
+            "SELECT answer FROM responses WHERE class=? AND ? LIKE '%' || question || '%'",
+            (class_name, question_part)
+        )
+
+        result = cursor.fetchone()
+    else:
+        result = None
+
     conn.close()
 
     if result:
         return jsonify({"reply": result[0]})
     else:
-        return jsonify({"reply": "Sorry, I don't understand. Please contact admin."})
+        return jsonify({
+            "reply": "Please type like: cse exam OR cse-ai&ml subjects"
+        })
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
-
